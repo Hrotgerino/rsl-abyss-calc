@@ -65,7 +65,7 @@
   </div>
   <div class="control-group">
     <label for="bossSpd"><strong>Boss SPD:</strong></label>
-    <input type="number" id="bossSpd" value="250" min="1">
+    <input type="number" id="bossSpd" value="340" min="1">
   </div>
   <div class="control-group">
     <label for="auraPct"><strong>Team SPD Aura (%):</strong></label>
@@ -152,8 +152,11 @@ const skillOptions = [
   { value: "tm_spd_25",       label: "TM Fill 25% + 30% Inc. SPD (2t)" },
   { value: "tm_spd_20",       label: "TM Fill 20% + 30% Inc. SPD (2t)" },
   { value: "tm_spd_30_extra", label: "TM Fill 30% + 30% Inc. SPD (2t) + Extra Turn" },
+  { value: "tm_spd_15",       label: "TM Fill 15% + 30% Inc. SPD (2t)" },
   { value: "reset",           label: "Reset" },
-  { value: "reset_tm_20",     label: "Reset + 20% TM" }
+  { value: "reset_tm_20",     label: "Reset + 20% TM" },
+  { value: "tm_50_chronocube",label: "TM Fill 50% - Arbiter /w Chronocube" },
+  
 ];
 
 const journalOptions = [
@@ -213,7 +216,7 @@ function exportConfig() {
   const payload = [
     3,
     document.getElementById("bossName").value,
-    parseFloat(document.getElementById("bossSpd").value) || 250,
+    parseFloat(document.getElementById("bossSpd").value) || 340,
     parseFloat(document.getElementById("auraPct").value) || 0,
     document.getElementById("blessingMult").selectedIndex,
     parseInt(document.getElementById("maxTurns").value, 10) || 25,
@@ -379,22 +382,28 @@ const trueSpd = disp + (base * aura);
 document.getElementById("true_" + i).textContent = trueSpd.toFixed(2);
 }
 }
-function applyTeamTmFill(combatants, activeUnit, baseFill, placesIncSpd) {
-const outgoingAmp = (activeUnit.hasSS ? 1.30 : 1.0) * activeUnit.jrnMult;
-const outgoingFill = baseFill * outgoingAmp;
-combatants.forEach(function(ally) {
-if (!ally.isBoss) {
-const gemMult = 1.0 + (ally.gems * 0.10);
-ally.tm += outgoingFill * gemMult;
-if (placesIncSpd) {
-ally.incSpdTurns = 2;
+
+function applyTeamTmFill(combatants, activeUnit, baseFill, placesIncSpd, ignoreJournal) {
+  const jrnFactor = ignoreJournal ? 1.0 : activeUnit.jrnMult;
+  const outgoingAmp = (activeUnit.hasSS ? 1.30 : 1.0) * jrnFactor;
+  const outgoingFill = baseFill * outgoingAmp;
+
+  combatants.forEach(function(ally) {
+    if (!ally.isBoss) {
+      const gemMult = 1.0 + (ally.gems * 0.10);
+      ally.tm += outgoingFill * gemMult;
+      if (placesIncSpd) {
+        ally.incSpdTurns = 2;
+      }
+    }
+  });
+
+  return "+" + outgoingFill.toFixed(2) + "% Base Team TM" +
+    (outgoingAmp > 1 ? " (Base " + baseFill + "% × " + outgoingAmp.toFixed(3) + ")" : "") +
+    (placesIncSpd ? " + 30% Inc. SPD" : "");
 }
-}
-});
-return "+" + outgoingFill.toFixed(2) + "% Base Team TM" +
-(outgoingAmp > 1 ? " (Base " + baseFill + "% × " + outgoingAmp.toFixed(3) + ")" : "") +
-(placesIncSpd ? " + 30% Inc. SPD" : "");
-}
+
+
 function runSimulation() {
 const aura = getEffectiveAura();
 const maxTurns = parseInt(document.getElementById("maxTurns").value, 10) || 25;
@@ -477,24 +486,27 @@ actionDesc = isExtraTurn ? "Extra Turn (Standard Action)" : "Standard Action";
 } else if (activeUnit.remainingCd > 0) {
 actionDesc = (isExtraTurn ? "Extra Turn — " : "") + "Filler Action (Skill on CD: " + activeUnit.remainingCd + "t left)";
 } else {
-if (activeUnit.skill === "reset" || activeUnit.skill === "reset_tm_20") {
-combatants.forEach(function(ally) {
-if (!ally.isBoss && ally !== activeUnit) {
-ally.remainingCd = 0;
-}
-});
-actionDesc = "Reset Ally Cooldowns";
-if (activeUnit.skill === "reset_tm_20") {
-actionDesc += " + " + applyTeamTmFill(combatants, activeUnit, 20, false);
-}
-} else if (activeUnit.skill === "tm_spd_30_extra") {
-actionDesc = applyTeamTmFill(combatants, activeUnit, 30, true) + " + Extra Turn";
-extraTurnUnit = activeUnit;
-} else {
-const baseFill = parseFloat(activeUnit.skill.split("_").pop());
-const placesIncSpd = activeUnit.skill.includes("spd");
-actionDesc = applyTeamTmFill(combatants, activeUnit, baseFill, placesIncSpd);
-}
+      if (activeUnit.skill === "reset" || activeUnit.skill === "reset_tm_20") {
+        combatants.forEach(function(ally) {
+          if (!ally.isBoss && ally !== activeUnit) {
+            ally.remainingCd = 0;
+          }
+        });
+        actionDesc = "Reset Ally Cooldowns";
+        if (activeUnit.skill === "reset_tm_20") {
+          actionDesc += " + " + applyTeamTmFill(combatants, activeUnit, 20, false, false);
+        }
+      } else if (activeUnit.skill === "tm_spd_30_extra") {
+        actionDesc = applyTeamTmFill(combatants, activeUnit, 30, true, false) + " + Extra Turn";
+        extraTurnUnit = activeUnit;
+      } else if (activeUnit.skill === "tm_50_chronocube") {
+        actionDesc = applyTeamTmFill(combatants, activeUnit, 50, false, true) + " + Extra Turn";
+        extraTurnUnit = activeUnit;
+      } else {
+        const baseFill = parseFloat(activeUnit.skill.split("_").pop());
+        const placesIncSpd = activeUnit.skill.includes("spd");
+        actionDesc = applyTeamTmFill(combatants, activeUnit, baseFill, placesIncSpd, false);
+      }
 activeUnit.remainingCd = activeUnit.cooldown;
 }
 const tr = document.createElement("tr");
