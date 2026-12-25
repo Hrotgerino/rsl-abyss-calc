@@ -7,7 +7,7 @@
   :root {
     --bg: #0f1117; --card: #181c26; --border: #2a3040;
     --text: #e6e9f0; --muted: #8b95a8; --accent: #4f8cff;
-    --boss: #ff5c5c; --buff: #38d996;
+    --boss: #ff5c5c; --buff: #38d996; --extra: #f5b942;
   }
   * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
   body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
@@ -22,8 +22,9 @@
     background: #10131a; color: var(--text); border: 1px solid var(--border);
     padding: 6px 8px; border-radius: 5px; font-size: 0.88rem;
   }
-  input[type="number"] { width: 76px; }
-  input[type="text"] { width: 135px; }
+  input[type="number"] { width: 72px; }
+  input[type="number"].cd-input { width: 58px; }
+  input[type="text"] { width: 130px; }
   input.code-box { width: 320px; font-family: monospace; font-size: 0.82rem; }
   button {
     background: var(--accent); color: #fff; border: none; padding: 8px 14px;
@@ -41,6 +42,7 @@
   .center { text-align: center; }
   .badge-boss { color: var(--boss); font-weight: 700; }
   .badge-champ { color: var(--accent); font-weight: 600; }
+  .badge-extra { color: var(--extra); font-weight: 700; }
   .badge-buff { color: var(--buff); font-size: 0.8rem; }
   .eff-aura { color: var(--buff); font-size: 0.82rem; font-weight: 600; }
   .status-msg { font-size: 0.82rem; color: var(--buff); font-weight: 600; }
@@ -55,14 +57,15 @@
 <body>
 
 <h1>RSL - Abyss Devourer simulator</h1>
+
 <div class="controls-bar">
   <div class="control-group">
     <label for="bossName"><strong>Boss Name:</strong></label>
-    <input type="text" id="bossName" value="Boss">
+    <input type="text" id="bossName" value="Abyss Devourer">
   </div>
   <div class="control-group">
     <label for="bossSpd"><strong>Boss SPD:</strong></label>
-    <input type="number" id="bossSpd" value="340" min="1">
+    <input type="number" id="bossSpd" value="250" min="1">
   </div>
   <div class="control-group">
     <label for="auraPct"><strong>Team SPD Aura (%):</strong></label>
@@ -104,7 +107,8 @@
       <th>Base SPD</th>
       <th>Display SPD</th>
       <th>True SPD</th>
-      <th>Skill Action (Used on Turn)</th>
+      <th>Skill Action</th>
+      <th class="center">CD (Turns)</th>
       <th class="center">9pc Supersonic (×1.30 TM)</th>
       <th class="center">Journal Rank (Outgoing TM)</th>
       <th class="center">Invigorating Gems (Received TM)</th>
@@ -120,7 +124,7 @@
         <th>Turn</th>
         <th>Tick</th>
         <th>Active Unit</th>
-        <th>Start TM (Reset to 0%)</th>
+        <th>Start TM</th>
         <th>Action Triggered</th>
         <th>End-of-Turn Team &amp; Boss TM Snapshot</th>
       </tr>
@@ -131,22 +135,25 @@
 
 <script>
 const defaultRoster = [
-  { name: "Champ 1", base: 100, disp: 340, skill: "other", ss: false, jrnMult: "1.00", gems: 0 },
-  { name: "Champ 2", base: 100, disp: 340, skill: "other", ss: false, jrnMult: "1.00", gems: 0 },
-  { name: "Champ 3", base: 100, disp: 340, skill: "other", ss: false, jrnMult: "1.00", gems: 0 },
-  { name: "Champ 4", base: 100, disp: 340, skill: "other", ss: false, jrnMult: "1.00", gems: 0 },
-  { name: "Champ 5", base: 100, disp: 340, skill: "other", ss: false, jrnMult: "1.00", gems: 0 },
-  { name: "Champ 6", base: 100, disp: 340, skill: "other", ss: false, jrnMult: "1.00", gems: 0 }
+  { name: "Champ 1", base: 100, disp: 340, skill: "other", cd: 3, ss: false, jrnMult: "1.00", gems: 0 },
+  { name: "Champ 2", base: 100, disp: 340, skill: "other", cd: 3, ss: false, jrnMult: "1.00", gems: 0 },
+  { name: "Champ 3", base: 100, disp: 340, skill: "other", cd: 3, ss: false, jrnMult: "1.00", gems: 0 },
+  { name: "Champ 4", base: 100, disp: 340, skill: "other", cd: 3, ss: false, jrnMult: "1.00", gems: 0 },
+  { name: "Champ 5", base: 100, disp: 340, skill: "other", cd: 3, ss: false, jrnMult: "1.00", gems: 0 },
+  { name: "Champ 6", base: 100, disp: 340, skill: "other", cd: 3, ss: false, jrnMult: "1.00", gems: 0 }
 ];
 
 const skillOptions = [
-  { value: "other",     label: "Everything Else (No TM / SPD)" },
-  { value: "tm_30",     label: "TM Fill 30%" },
-  { value: "tm_25",     label: "TM Fill 25%" },
-  { value: "tm_20",     label: "TM Fill 20%" },
-  { value: "tm_spd_30", label: "TM Fill 30% + 30% Inc. SPD (2t)" },
-  { value: "tm_spd_25", label: "TM Fill 25% + 30% Inc. SPD (2t)" },
-  { value: "tm_spd_20", label: "TM Fill 20% + 30% Inc. SPD (2t)" }
+  { value: "other",           label: "Everything Else (No TM / SPD)" },
+  { value: "tm_30",           label: "TM Fill 30%" },
+  { value: "tm_25",           label: "TM Fill 25%" },
+  { value: "tm_20",           label: "TM Fill 20%" },
+  { value: "tm_spd_30",       label: "TM Fill 30% + 30% Inc. SPD (2t)" },
+  { value: "tm_spd_25",       label: "TM Fill 25% + 30% Inc. SPD (2t)" },
+  { value: "tm_spd_20",       label: "TM Fill 20% + 30% Inc. SPD (2t)" },
+  { value: "tm_spd_30_extra", label: "TM Fill 30% + 30% Inc. SPD (2t) + Extra Turn" },
+  { value: "reset",           label: "Reset" },
+  { value: "reset_tm_20",     label: "Reset + 20% TM" }
 ];
 
 const journalOptions = [
@@ -169,13 +176,13 @@ function showStatus(msg, isError) {
   const el = document.getElementById("configStatus");
   el.style.color = isError ? "#ff5c5c" : "#38d996";
   el.textContent = msg;
-  setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 3000);
+  setTimeout(function() { if (el.textContent === msg) el.textContent = ""; }, 3000);
 }
 
 function encodeBase64Url(str) {
   const bytes = new TextEncoder().encode(str);
   let bin = "";
-  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  bytes.forEach(function(b) { bin += String.fromCharCode(b); });
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
@@ -195,15 +202,16 @@ function exportConfig() {
       document.getElementById("name_" + i).value,
       parseFloat(document.getElementById("base_" + i).value) || 100,
       parseFloat(document.getElementById("disp_" + i).value) || 100,
-      document.getElementById("skill_" + i).selectedIndex,
+      document.getElementById("skill_" + i).value,
       document.getElementById("ss_" + i).checked ? 1 : 0,
       document.getElementById("jrn_" + i).selectedIndex,
-      document.getElementById("gems_" + i).selectedIndex
+      document.getElementById("gems_" + i).selectedIndex,
+      parseInt(document.getElementById("cd_" + i).value, 10) || 3
     ]);
   }
 
   const payload = [
-    1,
+    3,
     document.getElementById("bossName").value,
     parseFloat(document.getElementById("bossSpd").value) || 250,
     parseFloat(document.getElementById("auraPct").value) || 0,
@@ -219,8 +227,8 @@ function exportConfig() {
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(code).then(
-      () => showStatus("Copied to clipboard!", false),
-      () => showStatus("Code generated!", false)
+      function() { showStatus("Copied to clipboard!", false); },
+      function() { showStatus("Code generated!", false); }
     );
   } else {
     showStatus("Code generated!", false);
@@ -236,7 +244,7 @@ function importConfig() {
 
   try {
     const data = JSON.parse(decodeBase64Url(raw));
-    if (!Array.isArray(data) || data[0] !== 1 || !Array.isArray(data[6]) || data[6].length !== 6) {
+    if (!Array.isArray(data) || ![1, 2, 3].includes(data[0]) || !Array.isArray(data[6]) || data[6].length !== 6) {
       throw new Error("Invalid format");
     }
 
@@ -246,20 +254,24 @@ function importConfig() {
     document.getElementById("blessingMult").selectedIndex = data[4];
     document.getElementById("maxTurns").value = data[5];
 
-    data[6].forEach((c, i) => {
-      document.getElementById("name_" + i).value = c[0];
-      document.getElementById("base_" + i).value = c[1];
-      document.getElementById("disp_" + i).value = c[2];
-      document.getElementById("skill_" + i).selectedIndex = c[3];
-      document.getElementById("ss_" + i).checked = Boolean(c[4]);
-      document.getElementById("jrn_" + i).selectedIndex = c[5];
-      document.getElementById("gems_" + i).selectedIndex = c[6];
-    });
+    data[6].forEach(function(c, i) {
 
-    updateTrueSpd();
-    runSimulation();
-    showStatus("Config loaded!", false);
-
+document.getElementById("name_" + i).value = c[0];
+document.getElementById("base_" + i).value = c[1];
+document.getElementById("disp_" + i).value = c[2];
+if (typeof c[3] === "string") {
+document.getElementById("skill_" + i).value = c[3];
+} else {
+document.getElementById("skill_" + i).selectedIndex = c[3];
+}
+document.getElementById("ss_" + i).checked = Boolean(c[4]);
+document.getElementById("jrn_" + i).selectedIndex = c[5];
+document.getElementById("gems_" + i).selectedIndex = c[6];
+document.getElementById("cd_" + i).value = c[7] !== undefined ? c[7] : 3;
+});
+updateTrueSpd();
+runSimulation();
+showStatus("Config loaded!", false);
 } catch (e) {
 showStatus("Invalid config code.", true);
 }
@@ -284,7 +296,7 @@ return td;
 function initRoster() {
 const tbody = document.getElementById("rosterBody");
 tbody.replaceChildren();
-defaultRoster.forEach((c, idx) => {
+defaultRoster.forEach(function(c, idx) {
 const tr = document.createElement("tr");
 tr.appendChild(makeCell(String(idx + 1)));
 const nameInput = document.createElement("input");
@@ -313,7 +325,7 @@ trueCell.textContent = c.disp.toFixed(2);
 tr.appendChild(trueCell);
 const skillSelect = document.createElement("select");
 skillSelect.id = "skill_" + idx;
-skillOptions.forEach(o => {
+skillOptions.forEach(function(o) {
 const opt = document.createElement("option");
 opt.value = o.value;
 opt.textContent = o.label;
@@ -321,6 +333,14 @@ if (o.value === c.skill) opt.selected = true;
 skillSelect.appendChild(opt);
 });
 tr.appendChild(makeCell(skillSelect));
+const cdInput = document.createElement("input");
+cdInput.type = "number";
+cdInput.className = "cd-input";
+cdInput.id = "cd_" + idx;
+cdInput.value = c.cd;
+cdInput.min = "1";
+cdInput.max = "20";
+tr.appendChild(makeCell(cdInput, "center"));
 const ssCheck = document.createElement("input");
 ssCheck.type = "checkbox";
 ssCheck.id = "ss_" + idx;
@@ -328,7 +348,7 @@ ssCheck.checked = c.ss;
 tr.appendChild(makeCell(ssCheck, "center"));
 const jrnSelect = document.createElement("select");
 jrnSelect.id = "jrn_" + idx;
-journalOptions.forEach(j => {
+journalOptions.forEach(function(j) {
 const opt = document.createElement("option");
 opt.value = j.value;
 opt.textContent = j.label;
@@ -338,7 +358,7 @@ jrnSelect.appendChild(opt);
 tr.appendChild(makeCell(jrnSelect, "center"));
 const gemSelect = document.createElement("select");
 gemSelect.id = "gems_" + idx;
-gemOptions.forEach(g => {
+gemOptions.forEach(function(g) {
 const opt = document.createElement("option");
 opt.value = g.value;
 opt.textContent = g.label;
@@ -359,6 +379,22 @@ const trueSpd = disp + (base * aura);
 document.getElementById("true_" + i).textContent = trueSpd.toFixed(2);
 }
 }
+function applyTeamTmFill(combatants, activeUnit, baseFill, placesIncSpd) {
+const outgoingAmp = (activeUnit.hasSS ? 1.30 : 1.0) * activeUnit.jrnMult;
+const outgoingFill = baseFill * outgoingAmp;
+combatants.forEach(function(ally) {
+if (!ally.isBoss) {
+const gemMult = 1.0 + (ally.gems * 0.10);
+ally.tm += outgoingFill * gemMult;
+if (placesIncSpd) {
+ally.incSpdTurns = 2;
+}
+}
+});
+return "+" + outgoingFill.toFixed(2) + "% Base Team TM" +
+(outgoingAmp > 1 ? " (Base " + baseFill + "% × " + outgoingAmp.toFixed(3) + ")" : "") +
+(placesIncSpd ? " + 30% Inc. SPD" : "");
+}
 function runSimulation() {
 const aura = getEffectiveAura();
 const maxTurns = parseInt(document.getElementById("maxTurns").value, 10) || 25;
@@ -368,6 +404,7 @@ const name = document.getElementById("name_" + i).value || ("Champ " + (i + 1));
 const base = parseFloat(document.getElementById("base_" + i).value) || 100;
 const disp = parseFloat(document.getElementById("disp_" + i).value) || 100;
 const skill = document.getElementById("skill_" + i).value;
+const cooldown = Math.max(1, parseInt(document.getElementById("cd_" + i).value, 10) || 1);
 const hasSS = document.getElementById("ss_" + i).checked;
 const jrnMult = parseFloat(document.getElementById("jrn_" + i).value) || 1.0;
 const gems = parseInt(document.getElementById("gems_" + i).value, 10) || 0;
@@ -378,6 +415,8 @@ trueSpd: disp + (base * aura),
 tm: 0,
 incSpdTurns: 0,
 skill: skill,
+cooldown: cooldown,
+remainingCd: 0,
 hasSS: hasSS,
 jrnMult: jrnMult,
 gems: gems
@@ -390,6 +429,8 @@ trueSpd: parseFloat(document.getElementById("bossSpd").value) || 200,
 tm: 0,
 incSpdTurns: 0,
 skill: "boss",
+cooldown: 1,
+remainingCd: 0,
 hasSS: false,
 jrnMult: 1.0,
 gems: 0
@@ -398,58 +439,81 @@ const logBody = document.getElementById("logBody");
 logBody.replaceChildren();
 let tick = 0;
 let turn = 0;
+let extraTurnUnit = null;
 while (turn < maxTurns) {
+let activeUnit = null;
+let isExtraTurn = false;
+if (extraTurnUnit !== null) {
+activeUnit = extraTurnUnit;
+extraTurnUnit = null;
+isExtraTurn = true;
+} else {
 tick++;
-for (const unit of combatants) {
+combatants.forEach(function(unit) {
 const spdMult = unit.incSpdTurns > 0 ? 1.30 : 1.0;
 const effectiveSpd = unit.trueSpd * spdMult;
 unit.tm += effectiveSpd * 0.07;
-}
-const ready = combatants.filter(u => u.tm >= 100.0);
+});
+const ready = combatants.filter(function(u) { return u.tm >= 100.0; });
 if (ready.length === 0) continue;
-ready.sort((a, b) => b.tm - a.tm);
-const activeUnit = ready[0];
+ready.sort(function(a, b) { return b.tm - a.tm; });
+activeUnit = ready[0];
+}
 turn++;
 const startTm = activeUnit.tm;
+// Every turn (including Extra Turns) wipes the active champion's TM to 0% at the start
 activeUnit.tm = 0.0;
 if (activeUnit.incSpdTurns > 0) {
 activeUnit.incSpdTurns--;
 }
+if (!activeUnit.isBoss && activeUnit.remainingCd > 0) {
+activeUnit.remainingCd--;
+}
 let actionDesc = "Standard Action";
-if (!activeUnit.isBoss && activeUnit.skill !== "other") {
+if (activeUnit.isBoss) {
+actionDesc = "Boss Turn";
+} else if (activeUnit.skill === "other") {
+actionDesc = isExtraTurn ? "Extra Turn (Standard Action)" : "Standard Action";
+} else if (activeUnit.remainingCd > 0) {
+actionDesc = (isExtraTurn ? "Extra Turn — " : "") + "Filler Action (Skill on CD: " + activeUnit.remainingCd + "t left)";
+} else {
+if (activeUnit.skill === "reset" || activeUnit.skill === "reset_tm_20") {
+combatants.forEach(function(ally) {
+if (!ally.isBoss && ally !== activeUnit) {
+ally.remainingCd = 0;
+}
+});
+actionDesc = "Reset Ally Cooldowns";
+if (activeUnit.skill === "reset_tm_20") {
+actionDesc += " + " + applyTeamTmFill(combatants, activeUnit, 20, false);
+}
+} else if (activeUnit.skill === "tm_spd_30_extra") {
+actionDesc = applyTeamTmFill(combatants, activeUnit, 30, true) + " + Extra Turn";
+extraTurnUnit = activeUnit;
+} else {
 const baseFill = parseFloat(activeUnit.skill.split("_").pop());
 const placesIncSpd = activeUnit.skill.includes("spd");
-const outgoingAmp = (activeUnit.hasSS ? 1.30 : 1.0) * activeUnit.jrnMult;
-const outgoingFill = baseFill * outgoingAmp;
-for (const ally of combatants) {
-if (!ally.isBoss) {
-const gemMult = 1.0 + (ally.gems * 0.10);
-ally.tm += outgoingFill * gemMult;
-if (placesIncSpd) {
-ally.incSpdTurns = 2;
+actionDesc = applyTeamTmFill(combatants, activeUnit, baseFill, placesIncSpd);
 }
-}
-}
-actionDesc = "+" + outgoingFill.toFixed(2) + "% Base Team TM" +
-(outgoingAmp > 1 ? " (Base " + baseFill + "% × " + outgoingAmp.toFixed(3) + ")" : "") +
-(placesIncSpd ? " + 30% Inc. SPD" : "");
-} else if (activeUnit.isBoss) {
-actionDesc = "Boss Turn";
+activeUnit.remainingCd = activeUnit.cooldown;
 }
 const tr = document.createElement("tr");
 const turnCell = makeCell(String(turn));
 turnCell.style.fontWeight = "700";
 tr.appendChild(turnCell);
-tr.appendChild(makeCell(String(tick)));
-tr.appendChild(makeCell(activeUnit.name, activeUnit.isBoss ? "badge-boss" : "badge-champ"));
-tr.appendChild(makeCell(startTm.toFixed(2) + "% → 0.0%"));
+tr.appendChild(makeCell(isExtraTurn ? tick + " (Extra)" : String(tick)));
+const nameClass = activeUnit.isBoss ? "badge-boss" : (isExtraTurn ? "badge-extra" : "badge-champ");
+tr.appendChild(makeCell(activeUnit.name, nameClass));
+const tmText = startTm.toFixed(2) + "% → 0.0%";
+tr.appendChild(makeCell(tmText));
 tr.appendChild(makeCell(actionDesc));
 const snapCell = document.createElement("td");
-combatants.forEach(u => {
+combatants.forEach(function(u) {
 const pill = document.createElement("span");
 pill.className = u.incSpdTurns > 0 ? "tm-pill tm-buffed" : "tm-pill";
 const gemTag = (!u.isBoss && u.gems > 0) ? " [" + u.gems + "G]" : "";
-pill.textContent = u.name + gemTag + ": " + u.tm.toFixed(1) + "%";
+const cdTag = (!u.isBoss && u.skill !== "other" && u.remainingCd > 0) ? " (CD:" + u.remainingCd + ")" : "";
+pill.textContent = u.name + gemTag + cdTag + ": " + u.tm.toFixed(1) + "%";
 if (u.incSpdTurns > 0) {
 const buffSpan = document.createElement("span");
 buffSpan.className = "badge-buff";
@@ -462,7 +526,6 @@ tr.appendChild(snapCell);
 logBody.appendChild(tr);
 }
 }
-
 
 initRoster();
 runSimulation();
