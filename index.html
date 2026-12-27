@@ -95,23 +95,32 @@
   <button onclick="runSimulation()">Run Simulation</button>
 </div>
 
+
+
 <div class="controls-bar">
   <div class="control-group">
     <strong>Team Passives:</strong>
     <label class="passive-label">
       <input type="checkbox" id="passiveAndroc">
       <span><strong>Androc Passive</strong> (+5% Team TM on Crit Hit)</span>
+      <span id="linkAndroc" class="eff-aura">[Unlinked]</span>
     </label>
     <label class="passive-label">
       <input type="checkbox" id="passiveSenna">
       <span><strong>Senna Passive</strong> (+5% Team TM per Cont. Heal tick)</span>
+      <span id="linkSenna" class="eff-aura">[Unlinked]</span>
     </label>
     <label class="passive-label">
       <input type="checkbox" id="passiveOpardin">
       <span><strong>Opardin Passive</strong> (+10% Self TM per Cont. Heal tick)</span>
+      <span id="linkOpardin" class="eff-aura">[Unlinked]</span>
     </label>
   </div>
 </div>
+
+
+
+
 
 <div class="controls-bar">
   <div class="control-group">
@@ -269,6 +278,7 @@ function() { showStatus("Code generated!", false); }
 showStatus("Code generated!", false);
 }
 }
+
 function importConfig() {
 const raw = document.getElementById("configCode").value.trim();
 if (!raw) {
@@ -310,9 +320,8 @@ document.getElementById("passiveSenna").checked = false;
 document.getElementById("passiveOpardin").checked = false;
 }
 
-
-
 updateTrueSpd();
+updatePassiveLinks();
 runSimulation();
 showStatus("Config loaded!", false);
 } catch (e) {
@@ -346,6 +355,7 @@ const nameInput = document.createElement("input");
 nameInput.type = "text";
 nameInput.id = "name_" + idx;
 nameInput.value = c.name;
+nameInput.oninput = updatePassiveLinks;
 tr.appendChild(makeCell(nameInput));
 const baseInput = document.createElement("input");
 baseInput.type = "number";
@@ -368,6 +378,7 @@ trueCell.textContent = c.disp.toFixed(2);
 tr.appendChild(trueCell);
 const skillSelect = document.createElement("select");
 skillSelect.id = "skill_" + idx;
+skillSelect.onchange = updatePassiveLinks;
 skillOptions.forEach(function(o) {
 const opt = document.createElement("option");
 opt.value = o.value;
@@ -412,6 +423,7 @@ tr.appendChild(makeCell(gemSelect, "center"));
 tbody.appendChild(tr);
 });
 updateTrueSpd();
+updatePassiveLinks();
 }
 function updateTrueSpd() {
 const aura = getEffectiveAura();
@@ -422,6 +434,34 @@ const trueSpd = disp + (base * aura);
 document.getElementById("true_" + i).textContent = trueSpd.toFixed(2);
 }
 }
+
+function updatePassiveLinks() {
+  const map = [
+    { skill: "androc_a3",  elId: "linkAndroc" },
+    { skill: "senna_a3",   elId: "linkSenna" },
+    { skill: "opardin_a3", elId: "linkOpardin" }
+  ];
+
+  map.forEach(function(item) {
+    let linkedName = null;
+    for (let i = 0; i < 6; i++) {
+      if (document.getElementById("skill_" + i).value === item.skill) {
+        linkedName = document.getElementById("name_" + i).value || ("Champ " + (i + 1));
+        break;
+      }
+    }
+    const span = document.getElementById(item.elId);
+    if (linkedName) {
+      span.style.color = "#38d996";
+      span.textContent = "[Linked: " + linkedName + "]";
+    } else {
+      span.style.color = "#8b95a8";
+      span.textContent = "[Unlinked: 1.00×]";
+    }
+  });
+}
+
+
 function applyTeamTmFill(combatants, activeUnit, baseFill, placesIncSpd, ignoreJournal) {
 const jrnFactor = ignoreJournal ? 1.0 : activeUnit.jrnMult;
 const outgoingAmp = (activeUnit.hasSS ? 1.30 : 1.0) * jrnFactor;
@@ -459,6 +499,7 @@ ally.contHeals.push(duration);
 });
 }
 function runSimulation() {
+updatePassiveLinks();
 const aura = getEffectiveAura();
 const maxTurns = parseInt(document.getElementById("maxTurns").value, 10) || 25;
 const hasAndrocPassive = document.getElementById("passiveAndroc").checked;
@@ -504,6 +545,11 @@ hasSS: false,
 jrnMult: 1.0,
 gems: 0
 });
+
+const androcUnit = combatants.find(function(u) { return !u.isBoss && u.skill === "androc_a3"; });
+const sennaUnit = combatants.find(function(u) { return !u.isBoss && u.skill === "senna_a3"; });
+const opardinUnit = combatants.find(function(u) { return !u.isBoss && u.skill === "opardin_a3"; });
+
 const logBody = document.getElementById("logBody");
 logBody.replaceChildren();
 let tick = 0;
@@ -533,24 +579,31 @@ const startTm = activeUnit.tm;
 // 1. Wipe active unit's TM to 0% at the start of every turn (including Extra Turns)
 activeUnit.tm = 0.0;
 const notes = [];
+
+
+
 // 2. Trigger Continuous Heals right after TM wipes to 0% (including on Extra Turns)
 if (!activeUnit.isBoss && activeUnit.contHeals.length > 0) {
-const healTicks = activeUnit.contHeals.length;
-activeUnit.contHeals = activeUnit.contHeals
-.map(function(dur) { return dur - 1; })
-.filter(function(dur) { return dur > 0; });
+      const healTicks = activeUnit.contHeals.length;
+      activeUnit.contHeals = activeUnit.contHeals
+        .map(function(dur) { return dur - 1; })
+        .filter(function(dur) { return dur > 0; });
+
 if (hasSennaPassive) {
-const sennaFill = 5 * healTicks;
-applyFlatTeamTm(combatants, sennaFill);
-notes.push("Senna Passive: +" + sennaFill + "% Team TM (" + healTicks + " Heal" + (healTicks > 1 ? "s" : "") + ")");
+        const sennaAmp = sennaUnit ? (sennaUnit.hasSS ? 1.30 : 1.0) * sennaUnit.jrnMult : 1.0;
+        const sennaFill = 5 * healTicks * sennaAmp;
+        applyFlatTeamTm(combatants, sennaFill);
+        notes.push("Senna Passive: +" + sennaFill.toFixed(2) + "% Team TM (" + healTicks + " Heal" + (healTicks > 1 ? "s" : "") + ")");
 }
 if (hasOpardinPassive) {
-const gemMult = 1.0 + (activeUnit.gems * 0.10);
-const opardinFill = 10 * healTicks;
-activeUnit.tm += opardinFill * gemMult;
-notes.push("Opardin Passive: +" + opardinFill + "% Self TM (" + healTicks + " Heal" + (healTicks > 1 ? "s" : "") + ")");
+        const opardinAmp = opardinUnit ? (opardinUnit.hasSS ? 1.30 : 1.0) * opardinUnit.jrnMult : 1.0;
+        const gemMult = 1.0 + (activeUnit.gems * 0.10);
+        const opardinFill = 10 * healTicks * opardinAmp;
+        activeUnit.tm += opardinFill * gemMult;
+        notes.push("Opardin Passive: +" + opardinFill.toFixed(2) + "% Self TM (" + healTicks + " Heal" + (healTicks > 1 ? "s" : "") + ")");
 }
 }
+
 // 3. Decrement Increase SPD duration and skill cooldown
 if (activeUnit.incSpdTurns > 0) {
 activeUnit.incSpdTurns--;
@@ -624,9 +677,14 @@ let isCritHitAction = false;
 
 // 5. Trigger Androc Passive on Crit Hit ("other" or cooldown filler, including extra turn filler)
 if (!activeUnit.isBoss && isCritHitAction && hasAndrocPassive) {
-applyFlatTeamTm(combatants, 5);
-notes.push("Androc Passive: +5% Team TM (Crit Hit)");
+      const androcAmp = androcUnit ? (androcUnit.hasSS ? 1.30 : 1.0) * androcUnit.jrnMult : 1.0;
+      const androcFill = 5 * androcAmp;
+      applyFlatTeamTm(combatants, androcFill);
+      notes.push("Androc Passive: +" + androcFill.toFixed(2) + "% Team TM (Crit Hit)");
 }
+
+
+
 if (notes.length > 0) {
 actionDesc += " | " + notes.join(" | ");
 }
