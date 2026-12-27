@@ -7,7 +7,7 @@
   :root {
     --bg: #0f1117; --card: #181c26; --border: #2a3040;
     --text: #e6e9f0; --muted: #8b95a8; --accent: #4f8cff;
-    --boss: #ff5c5c; --buff: #38d996; --extra: #f5b942;
+    --boss: #ff5c5c; --buff: #38d996; --extra: #f5b942; --heal: #4deeea;
   }
   * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
   body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
@@ -18,6 +18,11 @@
     padding: 12px 16px; border-radius: 8px; margin-bottom: 12px;
   }
   .control-group { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+  .passive-label {
+    display: flex; align-items: center; gap: 6px; cursor: pointer;
+    background: #10131a; border: 1px solid var(--border);
+    padding: 5px 10px; border-radius: 5px; font-size: 0.86rem;
+  }
   input[type="number"], input[type="text"], select {
     background: #10131a; color: var(--text); border: 1px solid var(--border);
     padding: 6px 8px; border-radius: 5px; font-size: 0.88rem;
@@ -44,6 +49,7 @@
   .badge-champ { color: var(--accent); font-weight: 600; }
   .badge-extra { color: var(--extra); font-weight: 700; }
   .badge-buff { color: var(--buff); font-size: 0.8rem; }
+  .badge-heal { color: var(--heal); font-size: 0.8rem; }
   .eff-aura { color: var(--buff); font-size: 0.82rem; font-weight: 600; }
   .status-msg { font-size: 0.82rem; color: var(--buff); font-weight: 600; }
   .log-wrap { max-height: 520px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
@@ -91,6 +97,24 @@
 
 <div class="controls-bar">
   <div class="control-group">
+    <strong>Team Passives:</strong>
+    <label class="passive-label">
+      <input type="checkbox" id="passiveAndroc">
+      <span><strong>Androc Passive</strong> (+5% Team TM on Crit Hit)</span>
+    </label>
+    <label class="passive-label">
+      <input type="checkbox" id="passiveSenna">
+      <span><strong>Senna Passive</strong> (+5% Team TM per Cont. Heal tick)</span>
+    </label>
+    <label class="passive-label">
+      <input type="checkbox" id="passiveOpardin">
+      <span><strong>Opardin Passive</strong> (+10% Self TM per Cont. Heal tick)</span>
+    </label>
+  </div>
+</div>
+
+<div class="controls-bar">
+  <div class="control-group">
     <label for="configCode"><strong>Config Code:</strong></label>
     <input type="text" id="configCode" class="code-box" placeholder="Paste code or click Export...">
     <button class="secondary" onclick="exportConfig()">Export &amp; Copy</button>
@@ -125,7 +149,7 @@
         <th>Tick</th>
         <th>Active Unit</th>
         <th>Start TM</th>
-        <th>Action Triggered</th>
+        <th>Action &amp; Passive Triggers</th>
         <th>End-of-Turn Team &amp; Boss TM Snapshot</th>
       </tr>
     </thead>
@@ -144,19 +168,22 @@ const defaultRoster = [
 ];
 
 const skillOptions = [
-  { value: "other",           label: "Everything Else (No TM / SPD)" },
-  { value: "tm_30",           label: "TM Fill 30%" },
-  { value: "tm_25",           label: "TM Fill 25%" },
-  { value: "tm_20",           label: "TM Fill 20%" },
-  { value: "tm_spd_30",       label: "TM Fill 30% + 30% Inc. SPD (2t)" },
-  { value: "tm_spd_25",       label: "TM Fill 25% + 30% Inc. SPD (2t)" },
-  { value: "tm_spd_20",       label: "TM Fill 20% + 30% Inc. SPD (2t)" },
-  { value: "tm_spd_30_extra", label: "TM Fill 30% + 30% Inc. SPD (2t) + Extra Turn" },
-  { value: "tm_spd_15",       label: "TM Fill 15% + 30% Inc. SPD (2t)" },
-  { value: "reset",           label: "Reset" },
-  { value: "reset_tm_20",     label: "Reset + 20% TM" },
-  { value: "tm_50_chronocube",label: "TM Fill 50% - Arbiter /w Chronocube" },
-  
+  { value: "other",            label: "Everything Else (No TM / SPD)" },
+  { value: "tm_30",            label: "TM Fill 30%" },
+  { value: "tm_25",            label: "TM Fill 25%" },
+  { value: "tm_20",            label: "TM Fill 20%" },
+  { value: "tm_spd_30",        label: "TM Fill 30% + 30% Inc. SPD (2t)" },
+  { value: "tm_spd_25",        label: "TM Fill 25% + 30% Inc. SPD (2t)" },
+  { value: "tm_spd_20",        label: "TM Fill 20% + 30% Inc. SPD (2t)" },
+  { value: "tm_spd_15",        label: "TM Fill 15% + 30% Inc. SPD (2t)" },
+  { value: "tm_spd_30_extra",  label: "TM Fill 30% + 30% Inc. SPD (2t) + Extra Turn" },
+  { value: "tm_50_chronocube", label: "TM Fill 50% - Arbiter /w Chronocube" },
+  { value: "androc_a3",        label: "Androc A3 (15% TM + 1 Cont. Heal 2t)" },
+  { value: "senna_a3",         label: "Senna A3 (30% Inc. SPD + 20% TM + 2 Cont. Heals 2t)" },
+  { value: "opardin_a3",       label: "Opardin A3 (2 Cont. Heals 2t)" },
+  { value: "reset",            label: "Reset" },
+  { value: "reset_tm_20",      label: "Reset + 20% TM" },
+  { value: "arachoa",          label: "Arachoa (T1 Transform -> Form 2 A2: +45% Self TM)" },
 ];
 
 const journalOptions = [
@@ -213,52 +240,52 @@ function exportConfig() {
     ]);
   }
 
-  const payload = [
-    3,
-    document.getElementById("bossName").value,
-    parseFloat(document.getElementById("bossSpd").value) || 340,
-    parseFloat(document.getElementById("auraPct").value) || 0,
-    document.getElementById("blessingMult").selectedIndex,
-    parseInt(document.getElementById("maxTurns").value, 10) || 25,
-    champs
-  ];
+  const passives = [
+    document.getElementById("passiveAndroc").checked ? 1 : 0,
+    document.getElementById("passiveSenna").checked ? 1 : 0,
 
-  const code = encodeBase64Url(JSON.stringify(payload));
-  const box = document.getElementById("configCode");
-  box.value = code;
-  box.select();
-
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(code).then(
-      function() { showStatus("Copied to clipboard!", false); },
-      function() { showStatus("Code generated!", false); }
-    );
-  } else {
-    showStatus("Code generated!", false);
-  }
+document.getElementById("passiveOpardin").checked ? 1 : 0
+];
+const payload = [
+4,
+document.getElementById("bossName").value,
+parseFloat(document.getElementById("bossSpd").value) || 340,
+parseFloat(document.getElementById("auraPct").value) || 0,
+document.getElementById("blessingMult").selectedIndex,
+parseInt(document.getElementById("maxTurns").value, 10) || 25,
+champs,
+passives
+];
+const code = encodeBase64Url(JSON.stringify(payload));
+const box = document.getElementById("configCode");
+box.value = code;
+box.select();
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(code).then(
+function() { showStatus("Copied to clipboard!", false); },
+function() { showStatus("Code generated!", false); }
+);
+} else {
+showStatus("Code generated!", false);
 }
-
+}
 function importConfig() {
-  const raw = document.getElementById("configCode").value.trim();
-  if (!raw) {
-    showStatus("Paste a config code first.", true);
-    return;
-  }
-
-  try {
-    const data = JSON.parse(decodeBase64Url(raw));
-    if (!Array.isArray(data) || ![1, 2, 3].includes(data[0]) || !Array.isArray(data[6]) || data[6].length !== 6) {
-      throw new Error("Invalid format");
-    }
-
-    document.getElementById("bossName").value = data[1];
-    document.getElementById("bossSpd").value = data[2];
-    document.getElementById("auraPct").value = data[3];
-    document.getElementById("blessingMult").selectedIndex = data[4];
-    document.getElementById("maxTurns").value = data[5];
-
-    data[6].forEach(function(c, i) {
-
+const raw = document.getElementById("configCode").value.trim();
+if (!raw) {
+showStatus("Paste a config code first.", true);
+return;
+}
+try {
+const data = JSON.parse(decodeBase64Url(raw));
+if (!Array.isArray(data) || ![1, 2, 3, 4].includes(data[0]) || !Array.isArray(data[6]) || data[6].length !== 6) {
+throw new Error("Invalid format");
+}
+document.getElementById("bossName").value = data[1];
+document.getElementById("bossSpd").value = data[2];
+document.getElementById("auraPct").value = data[3];
+document.getElementById("blessingMult").selectedIndex = data[4];
+document.getElementById("maxTurns").value = data[5];
+data[6].forEach(function(c, i) {
 document.getElementById("name_" + i).value = c[0];
 document.getElementById("base_" + i).value = c[1];
 document.getElementById("disp_" + i).value = c[2];
@@ -272,6 +299,19 @@ document.getElementById("jrn_" + i).selectedIndex = c[5];
 document.getElementById("gems_" + i).selectedIndex = c[6];
 document.getElementById("cd_" + i).value = c[7] !== undefined ? c[7] : 3;
 });
+if (Array.isArray(data[7])) {
+document.getElementById("passiveAndroc").checked = Boolean(data[7][0]);
+document.getElementById("passiveSenna").checked = Boolean(data[7][1]);
+document.getElementById("passiveOpardin").checked = Boolean(data[7][2]);
+}
+else {
+document.getElementById("passiveAndroc").checked = false;
+document.getElementById("passiveSenna").checked = false;
+document.getElementById("passiveOpardin").checked = false;
+}
+
+
+
 updateTrueSpd();
 runSimulation();
 showStatus("Config loaded!", false);
@@ -382,31 +422,48 @@ const trueSpd = disp + (base * aura);
 document.getElementById("true_" + i).textContent = trueSpd.toFixed(2);
 }
 }
-
 function applyTeamTmFill(combatants, activeUnit, baseFill, placesIncSpd, ignoreJournal) {
-  const jrnFactor = ignoreJournal ? 1.0 : activeUnit.jrnMult;
-  const outgoingAmp = (activeUnit.hasSS ? 1.30 : 1.0) * jrnFactor;
-  const outgoingFill = baseFill * outgoingAmp;
-
-  combatants.forEach(function(ally) {
-    if (!ally.isBoss) {
-      const gemMult = 1.0 + (ally.gems * 0.10);
-      ally.tm += outgoingFill * gemMult;
-      if (placesIncSpd) {
-        ally.incSpdTurns = 2;
-      }
-    }
-  });
-
-  return "+" + outgoingFill.toFixed(2) + "% Base Team TM" +
-    (outgoingAmp > 1 ? " (Base " + baseFill + "% × " + outgoingAmp.toFixed(3) + ")" : "") +
-    (placesIncSpd ? " + 30% Inc. SPD" : "");
+const jrnFactor = ignoreJournal ? 1.0 : activeUnit.jrnMult;
+const outgoingAmp = (activeUnit.hasSS ? 1.30 : 1.0) * jrnFactor;
+const outgoingFill = baseFill * outgoingAmp;
+combatants.forEach(function(ally) {
+if (!ally.isBoss) {
+const gemMult = 1.0 + (ally.gems * 0.10);
+ally.tm += outgoingFill * gemMult;
+if (placesIncSpd) {
+ally.incSpdTurns = 2;
 }
-
-
+}
+});
+return "+" + outgoingFill.toFixed(2) + "% Base Team TM" +
+(outgoingAmp > 1 ? " (Base " + baseFill + "% × " + outgoingAmp.toFixed(3) + ")" : "") +
+(placesIncSpd ? " + 30% Inc. SPD" : "");
+}
+function applyFlatTeamTm(combatants, flatAmount) {
+combatants.forEach(function(ally) {
+if (!ally.isBoss) {
+const gemMult = 1.0 + (ally.gems * 0.10);
+ally.tm += flatAmount * gemMult;
+}
+});
+}
+function placeContHeals(combatants, count, duration) {
+combatants.forEach(function(ally) {
+if (!ally.isBoss) {
+for (let h = 0; h < count; h++) {
+if (ally.contHeals.length < 10) {
+ally.contHeals.push(duration);
+}
+}
+}
+});
+}
 function runSimulation() {
 const aura = getEffectiveAura();
 const maxTurns = parseInt(document.getElementById("maxTurns").value, 10) || 25;
+const hasAndrocPassive = document.getElementById("passiveAndroc").checked;
+const hasSennaPassive = document.getElementById("passiveSenna").checked;
+const hasOpardinPassive = document.getElementById("passiveOpardin").checked;
 const combatants = [];
 for (let i = 0; i < 6; i++) {
 const name = document.getElementById("name_" + i).value || ("Champ " + (i + 1));
@@ -423,20 +480,23 @@ isBoss: false,
 trueSpd: disp + (base * aura),
 tm: 0,
 incSpdTurns: 0,
+contHeals: [],
 skill: skill,
 cooldown: cooldown,
 remainingCd: 0,
 hasSS: hasSS,
 jrnMult: jrnMult,
-gems: gems
+gems: gems,
+hasTransformed: false
 });
 }
 combatants.push({
 name: document.getElementById("bossName").value || "Boss",
 isBoss: true,
-trueSpd: parseFloat(document.getElementById("bossSpd").value) || 200,
+trueSpd: parseFloat(document.getElementById("bossSpd").value) || 340,
 tm: 0,
 incSpdTurns: 0,
+contHeals: [],
 skill: "boss",
 cooldown: 1,
 remainingCd: 0,
@@ -470,8 +530,28 @@ activeUnit = ready[0];
 }
 turn++;
 const startTm = activeUnit.tm;
-// Every turn (including Extra Turns) wipes the active champion's TM to 0% at the start
+// 1. Wipe active unit's TM to 0% at the start of every turn (including Extra Turns)
 activeUnit.tm = 0.0;
+const notes = [];
+// 2. Trigger Continuous Heals right after TM wipes to 0% (including on Extra Turns)
+if (!activeUnit.isBoss && activeUnit.contHeals.length > 0) {
+const healTicks = activeUnit.contHeals.length;
+activeUnit.contHeals = activeUnit.contHeals
+.map(function(dur) { return dur - 1; })
+.filter(function(dur) { return dur > 0; });
+if (hasSennaPassive) {
+const sennaFill = 5 * healTicks;
+applyFlatTeamTm(combatants, sennaFill);
+notes.push("Senna Passive: +" + sennaFill + "% Team TM (" + healTicks + " Heal" + (healTicks > 1 ? "s" : "") + ")");
+}
+if (hasOpardinPassive) {
+const gemMult = 1.0 + (activeUnit.gems * 0.10);
+const opardinFill = 10 * healTicks;
+activeUnit.tm += opardinFill * gemMult;
+notes.push("Opardin Passive: +" + opardinFill + "% Self TM (" + healTicks + " Heal" + (healTicks > 1 ? "s" : "") + ")");
+}
+}
+// 3. Decrement Increase SPD duration and skill cooldown
 if (activeUnit.incSpdTurns > 0) {
 activeUnit.incSpdTurns--;
 }
@@ -479,14 +559,33 @@ if (!activeUnit.isBoss && activeUnit.remainingCd > 0) {
 activeUnit.remainingCd--;
 }
 let actionDesc = "Standard Action";
-if (activeUnit.isBoss) {
-actionDesc = "Boss Turn";
-} else if (activeUnit.skill === "other") {
-actionDesc = isExtraTurn ? "Extra Turn (Standard Action)" : "Standard Action";
-} else if (activeUnit.remainingCd > 0) {
-actionDesc = (isExtraTurn ? "Extra Turn — " : "") + "Filler Action (Skill on CD: " + activeUnit.remainingCd + "t left)";
-} else {
-      if (activeUnit.skill === "reset" || activeUnit.skill === "reset_tm_20") {
+let isCritHitAction = false;
+
+
+// 4. Resolve turn skill or hit
+    if (activeUnit.isBoss) {
+      actionDesc = "Boss Turn";
+    } else if (activeUnit.skill === "other") {
+      actionDesc = isExtraTurn ? "Extra Turn (Standard Hit)" : "Standard Hit";
+      isCritHitAction = true;
+    } else if (activeUnit.skill === "arachoa" && !activeUnit.hasTransformed) {
+      // Turn 1: Transform into Form 2 (No hit, grants Extra Turn, A2 stays ready)
+      activeUnit.hasTransformed = true;
+      actionDesc = "Arachoa Transform (Form 2) + Extra Turn";
+      extraTurnUnit = activeUnit;
+    } else if (activeUnit.remainingCd > 0) {
+      actionDesc = (isExtraTurn ? "Extra Turn — " : "") + "Filler Hit (Skill on CD: " + activeUnit.remainingCd + "t left)";
+      isCritHitAction = true;
+    } else {
+      if (activeUnit.skill === "arachoa") {
+        // Form 2 A2: Crit hit + 45% Self TM fill (amplified by Invigorating Gems)
+        const gemMult = 1.0 + (activeUnit.gems * 0.10);
+		const outgoingAmp = (activeUnit.hasSS ? 1.30 : 1.0) * activeUnit.jrnMult;
+		const selfFill = 45 * outgoingAmp * gemMult;
+        activeUnit.tm += selfFill;
+        isCritHitAction = true;
+        actionDesc = (isExtraTurn ? "Extra Turn — " : "") + "Arachoa Form 2 A2: +" + selfFill.toFixed(2) + "% Self TM (Hit)";
+      } else if (activeUnit.skill === "reset" || activeUnit.skill === "reset_tm_20") {
         combatants.forEach(function(ally) {
           if (!ally.isBoss && ally !== activeUnit) {
             ally.remainingCd = 0;
@@ -502,12 +601,34 @@ actionDesc = (isExtraTurn ? "Extra Turn — " : "") + "Filler Action (Skill on C
       } else if (activeUnit.skill === "tm_50_chronocube") {
         actionDesc = applyTeamTmFill(combatants, activeUnit, 50, false, true) + " + Extra Turn";
         extraTurnUnit = activeUnit;
+      } else if (activeUnit.skill === "androc_a3") {
+        actionDesc = applyTeamTmFill(combatants, activeUnit, 15, false, false) + " + 1 Cont. Heal (2t)";
+        placeContHeals(combatants, 1, 2);
+      } else if (activeUnit.skill === "senna_a3") {
+        actionDesc = applyTeamTmFill(combatants, activeUnit, 20, true, false) + " + 2 Cont. Heals (2t)";
+        placeContHeals(combatants, 2, 2);
+      } else if (activeUnit.skill === "opardin_a3") {
+        actionDesc = "2 Cont. Heals (2t)";
+        placeContHeals(combatants, 2, 2);
       } else {
         const baseFill = parseFloat(activeUnit.skill.split("_").pop());
         const placesIncSpd = activeUnit.skill.includes("spd");
         actionDesc = applyTeamTmFill(combatants, activeUnit, baseFill, placesIncSpd, false);
       }
-activeUnit.remainingCd = activeUnit.cooldown;
+
+      activeUnit.remainingCd = activeUnit.cooldown;
+    }
+
+
+
+
+// 5. Trigger Androc Passive on Crit Hit ("other" or cooldown filler, including extra turn filler)
+if (!activeUnit.isBoss && isCritHitAction && hasAndrocPassive) {
+applyFlatTeamTm(combatants, 5);
+notes.push("Androc Passive: +5% Team TM (Crit Hit)");
+}
+if (notes.length > 0) {
+actionDesc += " | " + notes.join(" | ");
 }
 const tr = document.createElement("tr");
 const turnCell = makeCell(String(turn));
@@ -532,12 +653,19 @@ buffSpan.className = "badge-buff";
 buffSpan.textContent = " [+SPD:" + u.incSpdTurns + "]";
 pill.appendChild(buffSpan);
 }
+if (!u.isBoss && u.contHeals.length > 0) {
+const healSpan = document.createElement("span");
+healSpan.className = "badge-heal";
+healSpan.textContent = " [CH×" + u.contHeals.length + "]";
+pill.appendChild(healSpan);
+}
 snapCell.appendChild(pill);
 });
 tr.appendChild(snapCell);
 logBody.appendChild(tr);
 }
 }
+
 
 initRoster();
 runSimulation();
