@@ -621,11 +621,16 @@ let isCritHitAction = false;
     } else if (activeUnit.skill === "other") {
       actionDesc = isExtraTurn ? "Extra Turn (Standard Hit)" : "Standard Hit";
       isCritHitAction = true;
+	  
     } else if (activeUnit.skill === "arachoa" && !activeUnit.hasTransformed) {
-      // Turn 1: Transform into Form 2 (No hit, grants Extra Turn, A2 stays ready)
+      // Turn 1: Transform into Form 2 (Base SPD changes from 110 to 105, no hit, grants Extra Turn)
       activeUnit.hasTransformed = true;
-      actionDesc = "Arachoa Transform (Form 2) + Extra Turn";
+      const baseDelta = 105 - activeUnit.baseSpd;
+      activeUnit.baseSpd = 105;
+      activeUnit.trueSpd += baseDelta * (1 + aura);
+      actionDesc = "Arachoa Transform (Form 2: True SPD → " + activeUnit.trueSpd.toFixed(2) + ") + Extra Turn";
       extraTurnUnit = activeUnit;
+	  
     } else if (activeUnit.remainingCd > 0) {
       actionDesc = (isExtraTurn ? "Extra Turn — " : "") + "Filler Hit (Skill on CD: " + activeUnit.remainingCd + "t left)";
       isCritHitAction = true;
